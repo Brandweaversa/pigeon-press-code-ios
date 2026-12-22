@@ -19,6 +19,23 @@ export async function POST(req: NextRequest) {
   if (res) return res;
 
   const body = await req.json();
+
+  // Native iOS shell (Capacitor): the client registers with APNs and sends the
+  // device token here. Stored in the same table as apns://<token> so no schema
+  // change is needed; the web-push sender skips non-https endpoints.
+  if (body.platform === "apns" && body.token) {
+    const token = String(body.token);
+    if (!/^[0-9a-fA-F]{8,}$/.test(token)) return bad("Invalid APNs device token.");
+    const endpoint = `apns://${token}`;
+    await db.pushSubscription.deleteMany({ where: { endpoint, userId: { not: user!.id } } });
+    await db.pushSubscription.upsert({
+      where: { endpoint },
+      update: { userId: user!.id },
+      create: { userId: user!.id, endpoint, p256dh: "apns", auth: "apns" },
+    });
+    return ok({ subscribed: true, platform: "apns" });
+  }
+
   const endpoint = String(body.endpoint || "");
   const p256dh = String(body.keys?.p256dh || "");
   const authKey = String(body.keys?.auth || "");

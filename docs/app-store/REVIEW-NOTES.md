@@ -28,6 +28,12 @@ report. Revoking a publisher hides all of their content instantly.
 Terms: in-app (Profile → Terms and Conditions / Terms of Use / Privacy
 Policy) and at https://pac.pigeoncomms.co.za/legal/terms
 
+**Offline (guideline 2.1/4.2):** the app handles airplane mode gracefully.
+Launching offline shows a branded "You're offline" screen (not a blank
+page) that reconnects automatically the moment the network returns; mid-
+session offline is covered by a cached offline page as well. Feel free to
+toggle airplane mode — nothing breaks.
+
 **Account deletion (guideline 5.1.1(v)):** fully supported inside the app —
 Profile → Delete account (password-confirmed, immediate). A web fallback
 exists at https://pac.pigeoncomms.co.za/account/delete for users who can no
@@ -35,7 +41,9 @@ longer sign in.
 
 **Data:** email + display name on registration; no third-party trackers; no
 advertising identifiers; push subscriptions (if the reader enables alerts)
-stored per device. Privacy policy: https://pac.pigeoncomms.co.za/legal/privacy
+stored per device — on iOS the device's APNs token is stored server-side
+only after the reader turns alerts on. Privacy policy:
+https://pac.pigeoncomms.co.za/legal/privacy
 
 **Contact:** admin@pigeoncomms.co.za
 

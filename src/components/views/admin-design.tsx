@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Palette, Type, Image as ImageIcon, MonitorSmartphone } from "lucide-react";
@@ -20,19 +20,17 @@ import { splashLogoPx, type SettingsKey } from "@/lib/settingsClient";
 export function DesignConsole() {
   const settings = useLiveSettings();
   const qc = useQueryClient();
-  const [opacity, setOpacity] = useState(10);
-  // Slogan font size + splash logo size: the saved settings are the source of
-  // truth; local override / text states exist only while dragging or typing,
-  // so no sync effects are needed.
+  // Slogan font size, splash logo size and background opacity: the saved
+  // settings are the source of truth; local override / text states exist only
+  // while dragging or typing, so no sync effects are needed.
   const [sloganOverride, setSloganOverride] = useState<number | null>(null);
   const [sloganText, setSloganText] = useState("");
   const [splashOverride, setSplashOverride] = useState<number | null>(null);
   const [splashText, setSplashText] = useState("");
+  const [opacityOverride, setOpacityOverride] = useState<number | null>(null);
 
-  useEffect(() => {
-    const savedOpacity = Number(settings?.background_opacity ?? 0.1);
-    setOpacity(Number.isFinite(savedOpacity) ? savedOpacity * 100 : 10);
-  }, [settings?.background_opacity]);
+  const savedOpacity = Number(settings?.background_opacity ?? 0.1);
+  const opacity = opacityOverride ?? (Number.isFinite(savedOpacity) ? savedOpacity * 100 : 10);
 
   const sloganSize = sloganOverride ?? clampPx(settings?.brand_slogan_size, 12, 8, 32);
   const splashSize = splashOverride ?? splashLogoPx(settings?.splash_logo_size);
@@ -290,7 +288,7 @@ export function DesignConsole() {
             min={0}
             max={100}
             step={1}
-            onValueChange={(values) => setOpacity(values[0] ?? 10)}
+            onValueChange={(values) => setOpacityOverride(values[0] ?? 10)}
             onValueCommit={(values) => save.mutate({ background_opacity: String((values[0] ?? 10) / 100) })}
             aria-label="Background opacity"
           />

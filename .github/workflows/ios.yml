@@ -19,6 +19,10 @@ on:
         description: "simulator | appstore"
         required: false
         default: "simulator"
+      push_entitlements:
+        description: "APNs push entitlement ON? Requires the App ID + profile to have the Push capability (see PLAYBOOK)."
+        required: false
+        default: "true"
 
 concurrency:
   group: ios-build
@@ -48,6 +52,14 @@ jobs:
         run: |
           if [ ! -d ios/App ]; then npx cap add ios; fi
           npx cap sync ios
+
+      - name: Wire native entitlements (push notifications)
+        run: |
+          if [ "${{ github.event.inputs.push_entitlements }}" = "false" ]; then
+            python3 scripts/ios-post-cap.py --no-push
+          else
+            python3 scripts/ios-post-cap.py
+          fi
 
       - name: Generate app icon and splash asset catalogues
         run: npm run ios:assets
@@ -129,6 +141,14 @@ jobs:
         run: |
           if [ ! -d ios/App ]; then npx cap add ios; fi
           npx cap sync ios
+
+      - name: Wire native entitlements (push notifications)
+        run: |
+          if [ "${{ github.event.inputs.push_entitlements }}" = "false" ]; then
+            python3 scripts/ios-post-cap.py --no-push
+          else
+            python3 scripts/ios-post-cap.py
+          fi
 
       - name: Generate app icon and splash asset catalogues
         run: npm run ios:assets

@@ -23,9 +23,11 @@ Nothing is collected for tracking, advertising or third-party marketing.
   behaviour — the only cookies are the NextAuth session cookie).
 - "Is this data linked to the user's identity?" → Yes for Contact Info,
   Identifiers, User Content; No for Usage Data.
-- Push notification tokens: web-push subscription endpoints are stored per
-  account — declare under **Identifiers → Device ID** if you prefer to be
-  exhaustive; purpose App Functionality, linked: Yes, tracking: No.
+- Push notification tokens: stored per account — web-push subscription
+  endpoints in browsers, APNs device tokens (`apns://<token>`) in the native
+  iOS app, collected only after the reader turns alerts on. Declare under
+  **Identifiers → Device ID** to be exhaustive; purpose App Functionality,
+  linked: Yes, tracking: No.
 
 **Privacy policy URL to enter in the listing:**
 `https://pac.pigeoncomms.co.za/legal/privacy`

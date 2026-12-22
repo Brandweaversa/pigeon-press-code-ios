@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { ok, bad, auth } from "@/lib/api-helpers";
+import { ok, auth } from "@/lib/api-helpers";
 
 export const dynamic = "force-dynamic";
 

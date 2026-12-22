@@ -85,6 +85,9 @@ export async function sendPush(userIds: string[], payload: PushPayload) {
     await Promise.allSettled(
       subs.map(async (s) => {
         try {
+          // apns:// rows are native iOS device tokens (stored for the future
+          // APNs sender) — the Web Push protocol only speaks to https endpoints.
+          if (!s.endpoint.startsWith("https://")) return;
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
             JSON.stringify(payload),

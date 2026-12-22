@@ -166,7 +166,7 @@ content), no Android-style UI, no mention of other platforms in the frame.
 
 | Guideline | Risk for a wrapped web app | Dot54's answer (already in the code) |
 |---|---|---|
-| 4.2 Minimum functionality | "It's just a website" | Real app UI: splash, tab bar, swipe navigation, offline page, native splash/status-bar styling, push-ready shell. The wrapper loads the *product*, not a marketing page. |
+| 4.2 Minimum functionality | "It's just a website" | Real app UI: splash, tab bar, swipe navigation, offline page, native splash/status-bar styling, native push capability compiled in (APNs entitlement + registration). The wrapper loads the *product*, not a marketing page. Airplane mode at launch shows a branded offline screen that auto-reconnects. |
 | 1.2 UGC | No reporting/moderation | Publishers are **approved** before publishing; readers can **report** any magazine/edition (guests too); Admin → Reports console with resolve/dismiss + one-tap content removal; publisher revocation hides all their content. |
 | 5.1.1(v) account deletion | Email-only deletion | **In-app deletion** (Profile → Delete account, password-confirmed, immediate cascade). Web fallback page kept for users who cannot sign in. |
 | 5.1.1(v) registration | Forced sign-up | Browsing, reading and reporting all work **without an account**. |
@@ -207,9 +207,20 @@ content), no Android-style UI, no mention of other platforms in the frame.
 
 - The PWA install path keeps working in parallel ("Add to Home Screen" in
   Safari) — it is free and untouched by this process.
-- System-tray push notifications inside the *native* app require APNs
-  (phase 2): add the APNs key to web-push or switch the wrapper to the
-  Capacitor Push Notifications plugin. The in-app Alerts inbox already
-  works everywhere.
+- **Push notifications are pre-loaded**: the Capacitor Push Notifications
+  plugin is compiled into the app and the iOS entitlement is set by CI
+  (`scripts/ios-post-cap.py`), so the capability is real — registration only
+  fires when a reader turns alerts on in the native app, and the device
+  token lands in the same table Web Push uses (stored as `apns://<token>`).
+  To actually send over APNs later (phase 2):
+  1. developer.apple.com → Identifiers → `za.co.pigeoncomms.dot54` → enable
+     **Push Notifications**, then regenerate the provisioning profile and
+     update the `BUILD_PROVISION_PROFILE_BASE64` secret;
+  2. create an APNs Auth Key (.p8) for your team and use it in your sender
+     (or extend `/api/push` to deliver in-app notification payloads to the
+     `apns://` rows — the rows are already stored);
+  3. if the App Store build ever fails on the entitlement and you want to
+     ship without push first, re-run the workflow with
+     **push_entitlements = false**.
 - Update the legal pages from Admin → Legal pages whenever policies change;
   Apple requires the privacy policy URL to stay live.

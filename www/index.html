@@ -13,16 +13,82 @@
         text-align: center; padding: 24px;
       }
       img { width: 96px; height: 96px; margin-bottom: 16px; }
-      p { max-width: 320px; line-height: 1.5; opacity: .85; }
-      a { color: #fff; font-weight: 600; }
+      p { max-width: 320px; line-height: 1.5; opacity: .85; margin: 8px 0 0; }
+      h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+      .hint { font-size: 13px; opacity: .6; }
+      .spin {
+        width: 22px; height: 22px; margin: 18px auto 0; border-radius: 50%;
+        border: 2px solid rgba(255,255,255,.25); border-top-color: #fff;
+        animation: turn 0.9s linear infinite;
+      }
+      @keyframes turn { to { transform: rotate(360deg); } }
+      .hidden { display: none; }
     </style>
-    <meta http-equiv="refresh" content="5; url=https://pac.pigeoncomms.co.za/" />
+    <script>
+      /**
+       * Dot54 native-shell bootstrap.
+       *
+       * This bundled page is what the WebView shows first, so the app never
+       * flashes a white screen — even in airplane mode. It probes the live
+       * site, jumps there when reachable, and otherwise shows a branded
+       * "You're offline" state that reconnects automatically (listener on the
+       * OS `online` event + a retry loop) once the network returns.
+       *
+       * Keep SERVER_URL in sync with capacitor.config.ts → server.allowNavigation.
+       */
+      var SERVER_URL = "https://pac.pigeoncomms.co.za/";
+      var RETRY_MS = 3000, PROBE_TIMEOUT_MS = 4000;
+
+      function el(id) { return document.getElementById(id); }
+
+      function showOffline() {
+        el("status").textContent = "You\u2019re offline.";
+        el("hint").textContent = "Connect to the internet \u2014 Dot54 will pick up right where you left off.";
+        el("spinner").classList.add("hidden");
+      }
+      function showConnecting() {
+        el("status").textContent = "Connecting you to the newsstand\u2026";
+        el("hint").textContent = "";
+        el("spinner").classList.remove("hidden");
+      }
+
+      function probe() {
+        return fetch(SERVER_URL, { method: "HEAD", mode: "no-cors", cache: "no-store" });
+      }
+
+      function go() { window.location.replace(SERVER_URL); }
+
+      function attempt() {
+        if (!navigator.onLine) { showOffline(); return; }
+        var done = false;
+        var timer = setTimeout(function () {
+          if (!done) { done = true; showOffline(); }
+        }, PROBE_TIMEOUT_MS);
+        probe().then(function () {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          go();
+        }).catch(function () {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          showOffline();
+        });
+      }
+
+      window.addEventListener("online", function () { showConnecting(); attempt(); });
+      window.addEventListener("offline", showOffline);
+      setInterval(function () { if (navigator.onLine) attempt(); }, RETRY_MS);
+      attempt();
+    </script>
   </head>
   <body>
     <div>
       <img src="logo.png" alt="Dot54" />
-      <p>Connecting you to the newsstand…</p>
-      <p><a href="https://pac.pigeoncomms.co.za/">Continue now</a></p>
+      <h1 id="status">Connecting you to the newsstand&hellip;</h1>
+      <p id="hint"></p>
+      <div class="spin" id="spinner"></div>
     </div>
   </body>
 </html>
