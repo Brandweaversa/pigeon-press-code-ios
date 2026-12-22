@@ -226,7 +226,7 @@ jobs:
       # are configured. Otherwise download the .ipa artifact and drag it into
       # Apple's Transporter app on any Windows PC.
       - name: Upload to App Store Connect (optional)
-        if: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID != '' }}
+        if: ${{ vars.APP_STORE_CONNECT_ISSUER_ID != '' }}
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
