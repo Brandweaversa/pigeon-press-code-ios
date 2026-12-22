@@ -30,7 +30,7 @@ Nothing is collected for tracking, advertising or third-party marketing.
   linked: Yes, tracking: No.
 
 **Privacy policy URL to enter in the listing:**
-`https://pac.pigeoncomms.co.za/legal/privacy`
+`https://pigeon-press-code-ios.vercel.app/legal/privacy`
 
 The page is served from the database (Admin → Legal pages), so keep it
 updated when the data model changes. It must always mention: what is

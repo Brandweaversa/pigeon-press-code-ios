@@ -17,7 +17,7 @@ iOS distribution: Capacitor wrapper (this repo) + GitHub Actions macOS builds �
 
 The native iOS app is a thin Capacitor wrapper around this web app:
 
-- `capacitor.config.ts` — bundle id `za.co.pigeoncomms.dot54`, loads `https://pac.pigeoncomms.co.za`.
+- `capacitor.config.ts` — bundle id `za.co.pigeoncomms.dot54`, loads `https://pigeon-press-code-ios.vercel.app`.
 - `.github/workflows/ios.yml` — builds the wrapper on GitHub's macOS runners:
   unsigned **simulator** build + **App Store screenshots** on every push, and a
   **signed .ipa** (`workflow_dispatch` → mode `appstore`) when signing secrets
@@ -60,7 +60,7 @@ See `DEPLOY-GUIDE.md`. Summary:
 1. Create a MySQL database in cPanel and enable Remote MySQL.
 2. Set `PIGEON_DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL` and deploy to Vercel.
 3. Push the schema with `bunx prisma db push`, seed with `bun scripts/seed.ts`.
-4. CNAME `pac.pigeoncomms.co.za` → Vercel.
+4. The site goes live on `https://pigeon-press-code-ios.vercel.app` (attach a custom domain later in Vercel → Settings → Domains if you want).
 
 ## Demo accounts (only after `--demo` seed)
 

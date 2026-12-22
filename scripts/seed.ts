@@ -146,7 +146,7 @@ async function main() {
         "We do not sell or share personal information with third parties. No subscription or payment data exists on the Platform because the service is free.",
         "",
         "7. Your rights",
-        "You may delete your account and personal data at any time, from inside the app: Profile -> Delete account. The deletion is immediate and permanent; publisher accounts that delete themselves also remove their magazines and editions. If you cannot sign in any more, request deletion by email from the account deletion page (https://pac.pigeoncomms.co.za/account/delete).",
+        "You may delete your account and personal data at any time, from inside the app: Profile -> Delete account. The deletion is immediate and permanent; publisher accounts that delete themselves also remove their magazines and editions. If you cannot sign in any more, request deletion by email from the account deletion page (https://pigeon-press-code-ios.vercel.app/account/delete).",
         "",
         "8. Content reports",
         "Anyone can report a magazine or edition from its page (tap Report). Reports go to the moderation team, who can remove content or revoke a publisher.",

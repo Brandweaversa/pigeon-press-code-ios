@@ -128,10 +128,10 @@ mapping. Summary: *Identifiers* (user id) + *Contact Info* (email, name)
 presence), all for **App Functionality**, **not linked to identity** except
 email/name, **no tracking**.
 
-**Privacy policy URL** — `https://pac.pigeoncomms.co.za/legal/privacy`
+**Privacy policy URL** — `https://pigeon-press-code-ios.vercel.app/legal/privacy`
 (live, editable from Admin → Legal pages).
 
-**Support URL** — use `https://pac.pigeoncomms.co.za` or a dedicated page;
+**Support URL** — use `https://pigeon-press-code-ios.vercel.app` or a dedicated page;
 **Marketing URL** optional.
 
 **Screenshots** — see §7. **Description** — write 2–4 sentences: what Dot54

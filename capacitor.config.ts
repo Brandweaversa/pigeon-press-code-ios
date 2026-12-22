@@ -23,7 +23,7 @@ const config: CapacitorConfig = {
     // Hosts the bootstrap page may navigate to inside this WebView (the native
     // bridge stays attached, so SplashScreen.hide() and PushNotifications work
     // on the live site too). MUST match SERVER_URL in www/index.html.
-    allowNavigation: ["pac.pigeoncomms.co.za"],
+    allowNavigation: ["pigeon-press-code-ios.vercel.app"],
   },
   ios: {
     // Solid brand background behind every webview viewport edge.

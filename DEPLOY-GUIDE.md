@@ -1,7 +1,7 @@
 # Deploy guide — Vercel + cPanel MySQL
 
 This guide takes a fresh Dot54 checkout to a live site on
-`https://pac.pigeoncomms.co.za` (or any domain) using Vercel for hosting and a
+`https://pigeon-press-code-ios.vercel.app` (or any domain) using Vercel for hosting and a
 cPanel MySQL database.
 
 ## 1. Create the database in cPanel
@@ -49,7 +49,7 @@ admin by running `bun scripts/seed.ts` and using the admin credentials it prints
 |---|---|
 | `PIGEON_DATABASE_URL` | the mysql:// string from step 2 |
 | `NEXTAUTH_SECRET` | a long random string — `openssl rand -base64 32` |
-| `NEXTAUTH_URL` | `https://pac.pigeoncomms.co.za` |
+| `NEXTAUTH_URL` | `https://pigeon-press-code-ios.vercel.app` |
 
 4. Deploy, then re-deploy once after adding env vars so they take effect.
 
@@ -64,15 +64,21 @@ admin by running `bun scripts/seed.ts` and using the admin credentials it prints
 5. Use Admin → Design to set the app icon (also used as the browser favicon),
    splash logo (shown alone, no text), header logo and background.
 
-## 6. Point the domain
+## 6. Domain (optional)
 
-In cPanel → **Zone Editor** (or your DNS provider):
+The deployment works out of the box on `https://pigeon-press-code-ios.vercel.app`.
+
+To use your own domain later (e.g. `ios.dot54.africa`): in Vercel →
+Project → Settings → Domains, add it, and in cPanel → **Zone Editor**
+(or your DNS provider) point it at Vercel:
 
 ```
-CNAME  pac  →  cname.vercel-dns.com
+CNAME  ios  →  cname.vercel-dns.com
 ```
 
-In Vercel → Project → Settings → Domains, add `pac.pigeoncomms.co.za`.
+Then update `SERVER_URL` in `www/index.html` **and** `server.allowNavigation`
+in `capacitor.config.ts` to the new host and commit — the iOS wrapper may only
+navigate to the exact host it was built for.
 
 ## Troubleshooting
 
