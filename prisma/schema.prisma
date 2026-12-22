@@ -1,0 +1,225 @@
+// Dot54 — magazine platform schema
+// MySQL (production on cPanel). No enums / Json / native types are used on
+// purpose so the provider can be switched to "sqlite" for local dev without
+// changing a single line.
+//
+// Moderation model: only PUBLISHERS are approved/rejected. Content from an
+// approved publisher is live immediately — magazines and editions carry no
+// status of their own; visibility always derives from publisher.status.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("PIGEON_DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  name         String
+  role         String        @default("READER") // READER | PUBLISHER | ADMIN
+  createdAt    DateTime      @default(now())
+
+  publisher         Publisher?
+  favourites        Favourite[]
+  ratings           MagazineRating[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
+}
+
+model Publisher {
+  id              String     @id @default(cuid())
+  userId          String     @unique
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName     String
+  contactEmail    String
+  about           String?    @db.Text
+  logoImageId     String?
+  status          String     @default("PENDING") // PENDING | APPROVED | REJECTED
+  rejectionReason String?    @db.Text
+  // Public web presence, managed by the publisher, shown as icon links on
+  // the magazine and edition pages. Stored as canonical profile URLs.
+  website         String?
+  instagram       String?
+  twitter         String?
+  facebook        String?
+  youtube         String?
+  linkedin        String?
+  createdAt       DateTime   @default(now())
+
+  magazines  Magazine[]
+  adBanners  AdBanner[] // sponsored banners this publisher's account is attached to
+}
+
+model Magazine {
+  id          String     @id @default(cuid())
+  publisherId String
+  publisher   Publisher  @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+  name        String
+  description String?    @db.Text
+  categoryId  String?
+  category    Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  logoImageId String
+  frequency   String? // Weekly / Monthly / Quarterly ...
+  featured    Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  editions   Edition[]
+  favourites Favourite[]
+  ratings    MagazineRating[]
+}
+
+model Edition {
+  id               String   @id @default(cuid())
+  magazineId       String
+  magazine         Magazine @relation(fields: [magazineId], references: [id], onDelete: Cascade)
+  title            String
+  issueNumber      String?
+  flipbookUrl      String     @db.Text
+  thumbnailImageId String
+  sortOrder        Int      @default(0) // display order to readers, managed by the publisher
+  // Where the edition falls inside the magazine's publishing frequency, set
+  // by the publisher (e.g. year 2026 + quarter 3 of a Quarterly magazine).
+  // Drives chronological ordering across Discover, previous-edition rails
+  // and catalogue pages; editions without a period fall back to publishedAt.
+  periodYear       Int?
+  periodIndex      Int?
+  publishedAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  @@index([magazineId, sortOrder])
+  @@index([magazineId, periodYear, periodIndex])
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  slug      String     @unique
+  sortOrder Int        @default(0)
+  magazines Magazine[]
+}
+
+model Favourite {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  magazineId String
+  magazine   Magazine @relation(fields: [magazineId], references: [id], onDelete: Cascade)
+  notify     Boolean  @default(true) // receive notifications on new editions
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, magazineId])
+}
+
+/** Reader rating of a magazine, 1–5 stars. One rating per user per magazine
+ *  (re-rating replaces the previous value). The magazine's overall rating is
+ *  the aggregate over these rows. */
+model MagazineRating {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  magazineId String
+  magazine   Magazine @relation(fields: [magazineId], references: [id], onDelete: Cascade)
+  rating     Int      // 1..5
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, magazineId])
+  @@index([magazineId, rating])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String   @db.Text
+  // Optional marketing banner attached by the admin. Shown in-app and, via
+  // its public /api/images URL, as the big image in the system tray. The
+  // notification survives the image being deleted (SetNull).
+  imageId   String?
+  image     Image?   @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  // Optional destination opened when the reader taps the notification —
+  // from the device's system tray (push payload url) and in-app (the
+  // attached image / alert card link it to this address).
+  linkUrl   String?  @db.Text
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+/** A device's Web Push subscription (one per browser endpoint). Lets the
+ *  server reach the reader with system notifications even when the app is
+ *  closed — on Android these arrive in the tray like a native app's. */
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Image {
+  id        String     @id @default(cuid())
+  kind      String     // cover | logo | background | icon | edition | ad-banner
+  mime      String
+  size      Int
+  width     Int?
+  height    Int?
+  data      Bytes
+  createdAt DateTime   @default(now())
+
+  adBanners     AdBanner[]
+  notifications Notification[]
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model Page {
+  slug      String   @id // terms | privacy
+  title     String
+  content   String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+/** Sponsored banners managed by the admin; shown in a rotating carousel
+ *  above the Discover feed. A banner can be assigned to a publisher (the
+ *  advertiser's Dot54 account) so their click traffic is attributable. */
+model AdBanner {
+  id          String    @id @default(cuid())
+  title       String
+  imageId     String
+  image       Image     @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  linkUrl     String?   @db.Text
+  active      Boolean   @default(true)
+  sortOrder   Int       @default(0) // carousel order, managed by the admin
+  publisherId String?
+  publisher   Publisher? @relation(fields: [publisherId], references: [id], onDelete: SetNull)
+  clickCount  Int       @default(0) // incremented by POST /api/ads/:id/click
+  lastClickAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([active, sortOrder])
+}
+
+/// One row per open app session. Clients heartbeat every 30s; anything seen
+/// in the last 90s counts as "online" for the admin's live pill. Rows older
+/// than an hour are swept opportunistically by the heartbeat endpoint.
+model Presence {
+  sessionId  String   @id
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([lastSeenAt])
+}
