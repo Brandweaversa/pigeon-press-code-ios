@@ -1,0 +1,224 @@
+name: iOS build
+
+# Builds the Dot54 iOS wrapper WITHOUT needing a Mac of your own:
+#
+#  1. job "simulator"  — builds an unsigned iOS Simulator app and captures
+#     App Store screenshots by booting real iOS simulators and loading the
+#     live site inside the wrapper. Runs on every push to main and on demand.
+#  2. job "appstore"   — on demand only, using signing secrets
+#     (see docs/app-store/PLAYBOOK.md for how to create them without a Mac).
+#     Produces a signed .ipa artifact you can upload to App Store Connect
+#     with the Transporter app on Windows, or let the job upload directly
+#     when App Store Connect API key secrets are present.
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "simulator | appstore"
+        required: false
+        default: "simulator"
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+env:
+  # Must match capacitor.config.ts (appId). One place to change.
+  BUNDLE_ID: za.co.pigeoncomms.dot54
+
+jobs:
+  simulator:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.mode == 'simulator' }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create iOS project (first run) and sync
+        run: |
+          if [ ! -d ios/App ]; then npx cap add ios; fi
+          npx cap sync ios
+
+      - name: Generate app icon and splash asset catalogues
+        run: npm run ios:assets
+
+      - name: Info.plist review-friendly defaults
+        run: |
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'Dot54 lets publishers upload magazine logos and edition covers from your photo library.'" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Used only when a publisher attaches a photo to magazine content.'" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes array" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes:0 string mailto" "$PLIST" 2>/dev/null || true
+          plutil -lint "$PLIST"
+
+      - name: Build for iOS Simulator (unsigned)
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+          cp -R build/Build/Products/Debug-iphonesimulator/App.app build/Dot54-sim.app
+
+      - name: Boot a simulator and capture App Store screenshots
+        run: |
+          set -e
+          # Pick the largest phones available so screenshots land in the
+          # exact App Store pixel sizes (6.9" 1320x2868, 6.5" 1284x2778).
+          pick() { xcrun simctl list devices available | grep -o "$1 ([0-9A-F-]*)" | head -1 | grep -o "[0-9A-F-]\{36\}"; }
+          UDID69=$(pick "iPhone 16 Pro Max") || true
+          UDID65=$(pick "iPhone 14 Plus") || true
+          [ -z "$UDID69" ] && UDID69=$(pick "iPhone 15 Pro Max") || true
+          [ -z "$UDID65" ] && UDID65=$UDID69 || true
+          echo "6.9-inch device: $UDID69 / 6.5-inch device: $UDID65"
+
+          boot_shot() {
+            UDID=$1 NAME=$2
+            xcrun simctl boot "$UDID" || true
+            xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl install "$UDID" build/Dot54-sim.app
+            xcrun simctl launch "$UDID" "$BUNDLE_ID"
+            sleep 18   # allow the remote app to load + splash to clear
+            mkdir -p screenshots
+            xcrun simctl io "$UDID" screenshot "screenshots/${NAME}-1-discover.png"
+            sleep 4
+            xcrun simctl io "$UDID" screenshot "screenshots/${NAME}-2.png"
+            xcrun simctl shutdown "$UDID" || true
+          }
+          boot_shot "$UDID69" "iphone-69"
+          [ "$UDID65" != "$UDID69" ] && boot_shot "$UDID65" "iphone-65" || true
+
+          # Normalise to the exact pixel sizes App Store Connect expects.
+          sips -z 2868 1320 screenshots/iphone-69-*.png
+          sips -z 2778 1284 screenshots/iphone-65-*.png 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-app-and-screenshots
+          path: |
+            build/Dot54-sim.app
+            screenshots/
+          retention-days: 14
+
+  appstore:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'appstore' }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create iOS project (first run) and sync
+        run: |
+          if [ ! -d ios/App ]; then npx cap add ios; fi
+          npx cap sync ios
+
+      - name: Generate app icon and splash asset catalogues
+        run: npm run ios:assets
+
+      - name: Info.plist review-friendly defaults
+        run: |
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'Dot54 lets publishers upload magazine logos and edition covers from your photo library.'" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Used only when a publisher attaches a photo to magazine content.'" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes array" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes:0 string mailto" "$PLIST" 2>/dev/null || true
+          plutil -lint "$PLIST"
+
+      - name: Install signing certificate and provisioning profile
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          CERT_P12=build_cert.p12
+          PROFILE=build_pp.mobileprovision
+          echo -n "$BUILD_CERTIFICATE_BASE64" | base64 --decode > "$CERT_P12"
+          echo -n "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode > "$PROFILE"
+
+          KEYCHAIN_PATH=build.keychain-db
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_P12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< \
+            "$(security cms -D -i "$PROFILE")")
+          cp "$PROFILE" ~/Library/MobileDevice/Provisioning\ Profiles/"$UUID".mobileprovision
+          echo "Installed profile $UUID"
+
+      - name: Archive and export signed .ipa
+        env:
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+          PROFILE_SPECIFIER: ${{ secrets.PROVISIONING_PROFILE_SPECIFIER }}
+        run: |
+          # Provisioning profiles pin the bundle id — keep the project in sync.
+          plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" ios/App/App/Info.plist
+
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/Dot54.xcarchive archive \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM_ID" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_SPECIFIER"
+
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+            '<plist version="1.0">' \
+            '<dict>' \
+            '  <key>method</key><string>app-store</string>' \
+            '  <key>signingStyle</key><string>manual</string>' \
+            '  <key>stripSwiftSymbols</key><true/>' \
+            '</dict>' \
+            '</plist>' > exportOptions.plist
+          plutil -replace teamID -string "$TEAM_ID" exportOptions.plist
+          plutil -insert provisioningProfiles -xml \
+            "<dict><key>$BUNDLE_ID</key><string>${PROFILE_SPECIFIER:-Dot54 AppStore}</string></dict>" \
+            exportOptions.plist
+
+          xcodebuild -exportArchive -archivePath build/Dot54.xcarchive \
+            -exportPath build/export -exportOptionsPlist exportOptions.plist
+          ls -la build/export
+
+      # Optional: upload straight to App Store Connect when API key secrets
+      # are configured. Otherwise download the .ipa artifact and drag it into
+      # Apple's Transporter app on any Windows PC.
+      - name: Upload to App Store Connect (optional)
+        if: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID != '' }}
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/private_keys
+          echo -n "$APP_STORE_CONNECT_PRIVATE_KEY" | base64 --decode > ~/private_keys/AuthKey_"$APP_STORE_CONNECT_KEY_ID".p8
+          xcrun altool --upload-app -f build/export/*.ipa -t ios \
+            --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dot54-signed-ipa
+          path: build/export/*.ipa
+          retention-days: 30

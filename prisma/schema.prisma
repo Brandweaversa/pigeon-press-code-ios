@@ -29,6 +29,7 @@ model User {
   ratings           MagazineRating[]
   notifications     Notification[]
   pushSubscriptions PushSubscription[]
+  reports           Report[]
 }
 
 model Publisher {
@@ -222,4 +223,26 @@ model Presence {
   createdAt  DateTime @default(now())
 
   @@index([lastSeenAt])
+}
+
+/// A reader-reported concern about published content. Filing a report is
+/// open to guests and signed-in users alike; admins resolve reports from the
+/// Admin → Reports console, optionally deleting the offending content first.
+/// This is the user-facing half of the moderation story required by Apple's
+/// UGC guideline (App Review 1.2): approve publishers up-front (done), let
+/// readers report anything problematic, and let admins act and respond.
+model Report {
+  id          String   @id @default(cuid())
+  kind        String   // magazine | edition
+  targetId    String   // Magazine.id or Edition.id
+  reason      String   // inappropriate | copyright | other
+  note        String?  @db.Text
+  reporterId  String?
+  reporter    User?    @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  reporterKey String   // userId, or a salted hash of ip+ua for guests — used for dedupe and rate limiting
+  status      String   @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  createdAt   DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([kind, targetId])
 }

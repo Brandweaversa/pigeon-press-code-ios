@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import { ShieldCheck, Check, X, Star, Plus, FileText, Users, BookOpen, Layers, Settings2, Trash2, Pencil, Eye, BadgeCheck, Building2, UserCog, Tags, BellPlus, Send, Search, Megaphone, ChevronUp, ChevronDown, Newspaper, KeyRound, Copy } from "lucide-react";
+import { ShieldCheck, Check, X, Star, Plus, FileText, Users, BookOpen, Layers, Settings2, Trash2, Pencil, Eye, BadgeCheck, Building2, UserCog, Tags, BellPlus, Send, Search, Megaphone, ChevronUp, ChevronDown, Newspaper, KeyRound, Copy, Flag } from "lucide-react";
 import { api, post, put, patch, del } from "@/lib/api";
 import { withBusy } from "@/lib/busy";
 import { imgSrc, SectionTitle, EmptyState, fmtDate } from "@/components/shared";
@@ -45,6 +45,20 @@ type AdRow = {
   active: boolean; sortOrder: number; createdAt: string;
   publisherId: string | null; publisherName: string | null;
   clickCount: number; lastClickAt: string | null;
+};
+
+type ReportRow = {
+  id: string;
+  kind: string; // magazine | edition
+  targetId: string;
+  reason: string; // inappropriate | copyright | other
+  note: string | null;
+  status: string; // OPEN | RESOLVED | DISMISSED
+  createdAt: string;
+  reporter: { name: string; email: string } | null;
+  magazine: { id: string; name: string; logoImageId: string; publisher: { companyName: string; status: string } } | null;
+  edition: { id: string; title: string; issueNumber: string | null; thumbnailImageId: string; magazine: { id: string; name: string; publisher: { companyName: string; status: string } } } | null;
+  contentGone: boolean;
 };
 
 type Overview = {
@@ -125,12 +139,24 @@ export function AdminView() {
   const { data: cats } = useQuery({ queryKey: ["categories"], queryFn: () => api<Cat[]>("/api/categories") });
   const { data: allMags } = useQuery({ queryKey: ["magazines", "admin-all"], queryFn: () => api<AdminMag[]>("/api/magazines?scope=all") });
   const { data: ov } = useQuery({ queryKey: ["admin-overview"], queryFn: () => api<Overview>("/api/admin/overview") });
+  const { data: reports } = useQuery({ queryKey: ["admin-reports"], queryFn: () => api<{ items: ReportRow[]; open: number }>("/api/admin/reports") });
 
   const invalidateAll = () => {
     qc.invalidateQueries({ queryKey: ["admin-queue"] });
     qc.invalidateQueries({ queryKey: ["admin-overview"] });
     qc.invalidateQueries({ queryKey: ["magazines"] });
+    qc.invalidateQueries({ queryKey: ["admin-reports"] });
   };
+
+  const setReportStatus = useMutation({
+    mutationFn: (b: { id: string; status: string }) =>
+      withBusy("Updating…", () => patch("/api/admin/reports/" + b.id, { status: b.status })),
+    onSuccess: (_r, b) => {
+      toast.success(b.status === "RESOLVED" ? "Report resolved." : b.status === "DISMISSED" ? "Report dismissed." : "Report reopened.");
+      qc.invalidateQueries({ queryKey: ["admin-reports"] });
+    },
+    onError: (e) => toast.error((e as Error).message),
+  });
 
   const review = useMutation({
     mutationFn: (b: { type: string; id: string; action: string; reason?: string }) =>
@@ -200,6 +226,12 @@ export function AdminView() {
               <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{q.publishers.length}</span>
             )}
           </NavTrigger>
+          <NavTrigger value="reports" icon={<Flag />}>
+            <span className="truncate">Reports</span>
+            {reports && reports.open > 0 && (
+              <span className="ml-auto rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">{reports.open}</span>
+            )}
+          </NavTrigger>
           <NavTrigger value="publishers" icon={<Building2 />}><span className="truncate">All publishers</span></NavTrigger>
           <NavTrigger value="magazines" icon={<BookOpen />}><span className="truncate">Magazines</span></NavTrigger>
           <NavTrigger value="editions" icon={<Layers />}><span className="truncate">Editions</span></NavTrigger>
@@ -261,6 +293,136 @@ export function AdminView() {
               ))
             )}
           </section>
+        </TabsContent>
+
+        {/* ------- reports: reader-flagged content (App Review 1.2) ------- */}
+        <TabsContent value="reports" className="space-y-4">
+          <p className="text-sm text-black/55">
+            Content reported by readers — guests included. Act on the report (delete the content
+            or revoke the publisher), then mark it resolved. Reports with no action needed can be dismissed.
+          </p>
+          {!reports || reports.items.filter((r) => r.status === "OPEN").length === 0 ? (
+            <EmptyState
+              icon={<Flag className="h-6 w-6" />}
+              title="No open reports"
+              hint="Reader reports appear here the moment they are filed."
+            />
+          ) : (
+            <ul className="space-y-2">
+              {reports.items.filter((r) => r.status === "OPEN").map((r) => {
+                const title = r.kind === "magazine" ? r.magazine?.name : r.edition?.title;
+                const where = r.kind === "magazine" ? r.magazine?.publisher.companyName : r.edition?.magazine.publisher.companyName;
+                return (
+                  <li key={r.id} className="rounded-2xl bg-white/85 p-4 ring-1 ring-black/5">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted/60 ring-1 ring-black/10">
+                        <img
+                          src={imgSrc(
+                            r.kind === "magazine" ? r.magazine?.logoImageId : r.edition?.thumbnailImageId,
+                            "/icons/icon-192.png"
+                          )}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate font-semibold text-black">{title || "Removed content"}</p>
+                          <Badge
+                            value={r.kind === "magazine" ? "MAGAZINE" : "EDITION"}
+                            style={{ MAGAZINE: "bg-primary/10 text-primary", EDITION: "bg-black/5 text-black/70" }}
+                          />
+                          <Badge
+                            value={r.reason.toUpperCase()}
+                            style={{
+                              INAPPROPRIATE: "bg-red-100 text-red-700",
+                              COPYRIGHT: "bg-amber-100 text-amber-800",
+                              OTHER: "bg-black/5 text-black/60",
+                            }}
+                          />
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-black/55">
+                          {where ? `${where} · ` : ""}
+                          {r.kind === "magazine" ? "magazine" : "edition"}
+                          {r.contentGone && " · content already removed"}
+                          {` · reported ${fmtDate(r.createdAt)}`}
+                          {r.reporter ? ` · by ${r.reporter.name} (${r.reporter.email})` : " · by a guest"}
+                        </p>
+                        {r.note && <p className="mt-1 rounded-xl bg-black/[0.04] px-3 py-2 text-sm text-black/75">“{r.note}”</p>}
+                      </div>
+                      {!r.contentGone && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="gap-1.5"
+                            onClick={() =>
+                              r.kind === "magazine"
+                                ? useApp.getState().push({ name: "magazine", params: { id: r.targetId } })
+                                : useApp.getState().push({ name: "edition", params: { id: r.targetId } })
+                            }
+                          >
+                            <Eye className="h-4 w-4" /> Open
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-black/40 hover:text-red-600"
+                            aria-label="Delete reported content"
+                            onClick={() => {
+                              const name = title || "this content";
+                              setConfirm({
+                                title: `Delete ${r.kind === "magazine" ? "magazine" : "edition"} “${name}”?`,
+                                body: "This permanently removes the reported content from every reader's feed and marks the report resolved.",
+                                run: () => {
+                                  (r.kind === "magazine" ? deleteMag : deleteEd).mutate(r.targetId);
+                                  setReportStatus.mutate({ id: r.id, status: "RESOLVED" });
+                                },
+                              });
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      )}
+                      <Button size="sm" variant="outline" className="gap-1 bg-emerald-50 text-emerald-800 hover:bg-emerald-100" onClick={() => setReportStatus.mutate({ id: r.id, status: "RESOLVED" })}>
+                        <Check className="h-4 w-4" /> Resolve
+                      </Button>
+                      <Button size="sm" variant="ghost" className="gap-1 text-black/45" onClick={() => setReportStatus.mutate({ id: r.id, status: "DISMISSED" })}>
+                        <X className="h-4 w-4" /> Dismiss
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {reports && reports.items.some((r) => r.status !== "OPEN") && (
+            <details className="rounded-2xl bg-white/60 p-4 ring-1 ring-black/5">
+              <summary className="cursor-pointer text-sm font-semibold text-black/60">
+                Handled reports ({reports.items.filter((r) => r.status !== "OPEN").length})
+              </summary>
+              <ul className="mt-3 space-y-1.5">
+                {reports.items.filter((r) => r.status !== "OPEN").map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-2 text-xs text-black/55">
+                    <Badge
+                      value={r.status}
+                      style={{ RESOLVED: "bg-emerald-100 text-emerald-800", DISMISSED: "bg-black/5 text-black/50" }}
+                    />
+                    <span className="font-semibold text-black/70">
+                      {r.kind === "magazine" ? r.magazine?.name || "removed magazine" : r.edition?.title || "removed edition"}
+                    </span>
+                    <span>{r.reason}</span>
+                    <span>· {fmtDate(r.createdAt)}</span>
+                    <button className="text-primary hover:underline" onClick={() => setReportStatus.mutate({ id: r.id, status: "OPEN" })}>
+                      reopen
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </TabsContent>
 
         {/* ------- all publishers: full directory with approve / revoke ------- */}

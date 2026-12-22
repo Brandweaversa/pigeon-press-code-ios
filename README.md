@@ -11,6 +11,24 @@ approved, their magazines and editions publish instantly — there is no
 per-item content queue. Revoking a publisher hides all of their content.
 
 Stack: Next.js 16 · TypeScript · Tailwind CSS 4 · shadcn/ui · Prisma · MySQL · NextAuth.
+iOS distribution: Capacitor wrapper (this repo) + GitHub Actions macOS builds — see `docs/app-store/PLAYBOOK.md`.
+
+## iOS App Store
+
+The native iOS app is a thin Capacitor wrapper around this web app:
+
+- `capacitor.config.ts` — bundle id `za.co.pigeoncomms.dot54`, loads `https://pac.pigeoncomms.co.za`.
+- `.github/workflows/ios.yml` — builds the wrapper on GitHub's macOS runners:
+  unsigned **simulator** build + **App Store screenshots** on every push, and a
+  **signed .ipa** (`workflow_dispatch` → mode `appstore`) when signing secrets
+  are configured. No Mac or iPhone required.
+- App Review compliance is built in: in-app account deletion
+  (Profile → Delete account), reader content reporting (Report button on every
+  magazine/edition, Admin → Reports console), legal pages, and review notes
+  with demo accounts (`docs/app-store/REVIEW-NOTES.md`).
+
+Start with `docs/app-store/PLAYBOOK.md` — it covers enrolment, creating signing
+material without a Mac, CI secrets, screenshots and the submission checklist.
 
 ## How the app flows
 

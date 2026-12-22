@@ -1,8 +1,10 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
-import { Bookmark, BookmarkCheck, BookOpen, Star, CalendarDays, Layers } from "lucide-react";
+import { Bookmark, BookmarkCheck, BookOpen, Star, CalendarDays, Layers, Flag } from "lucide-react";
+import { ReportDialog } from "@/components/report-dialog";
 import { api, post } from "@/lib/api";
 import { withBusy } from "@/lib/busy";
 import { useApp } from "@/lib/store";
@@ -51,6 +53,7 @@ export function MagazineView({ id }: { id: string }) {
   const { data: session } = useSession();
   const push = useApp((s) => s.push);
   const qc = useQueryClient();
+  const [reportOpen, setReportOpen] = useState(false);
 
   const { data: mag, isLoading, error } = useQuery({
     queryKey: ["magazine", id],
@@ -128,6 +131,11 @@ export function MagazineView({ id }: { id: string }) {
                 <Bookmark className="h-4 w-4" /> Sign in to save
               </Button>
             )}
+            {/* UGC reporting — available to everyone, including guests (App
+                Review 1.2 requires a report path for user-published content). */}
+            <Button variant="ghost" onClick={() => setReportOpen(true)} className="gap-2 text-black/55">
+              <Flag className="h-4 w-4" /> Report
+            </Button>
           </div>
         </div>
       </div>
@@ -153,6 +161,14 @@ export function MagazineView({ id }: { id: string }) {
 
       {/* publisher info + contact */}
       <PublisherCard publisher={mag.publisher} />
+
+      <ReportDialog
+        kind="magazine"
+        targetId={mag.id}
+        label={`“${mag.name}”`}
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+      />
     </div>
   );
 }

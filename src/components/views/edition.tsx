@@ -1,8 +1,10 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
-import { BookOpen, Bookmark, BookmarkCheck, CalendarDays, History } from "lucide-react";
+import { BookOpen, Bookmark, BookmarkCheck, CalendarDays, History, Flag } from "lucide-react";
+import { ReportDialog } from "@/components/report-dialog";
 import { api, post } from "@/lib/api";
 import { withBusy } from "@/lib/busy";
 import { useApp } from "@/lib/store";
@@ -62,6 +64,7 @@ export function EditionView({ id }: { id: string }) {
   const push = useApp((s) => s.push);
   const openReader = useApp((s) => s.openReader);
   const qc = useQueryClient();
+  const [reportOpen, setReportOpen] = useState(false);
 
   const { data: ed, isLoading, error } = useQuery({
     queryKey: ["edition", id],
@@ -172,6 +175,11 @@ export function EditionView({ id }: { id: string }) {
                 <Bookmark className="h-4 w-4" /> Sign in to save
               </Button>
             )}
+            {/* UGC reporting — available to everyone, including guests (App
+                Review 1.2 requires a report path for user-published content). */}
+            <Button variant="ghost" onClick={() => setReportOpen(true)} className="gap-2 text-black/55">
+              <Flag className="h-4 w-4" /> Report
+            </Button>
           </div>
         </div>
       </div>
@@ -198,6 +206,14 @@ export function EditionView({ id }: { id: string }) {
         {/* publisher info + contact details */}
         <PublisherCard publisher={ed.publisher} />
       </div>
+
+      <ReportDialog
+        kind="edition"
+        targetId={ed.id}
+        label={`“${ed.title}”`}
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+      />
     </div>
   );
 }

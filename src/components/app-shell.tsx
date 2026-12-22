@@ -40,7 +40,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const swipeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const t = setTimeout(() => setSplash(false), 4000);
+    // Hide the NATIVE (Capacitor) splash as soon as the web app is showing
+    // its own branded splash — the two have the same background colour, so
+    // the handover is invisible. Outside the native shell this is a no-op.
+    const t = setTimeout(() => {
+      setSplash(false);
+      try {
+        const cap = (window as unknown as {
+          Capacitor?: { Plugins?: { SplashScreen?: { hide?: (o?: unknown) => Promise<void> } } };
+        }).Capacitor;
+        void Promise.resolve(cap?.Plugins?.SplashScreen?.hide?.()).catch(() => {});
+      } catch {
+        // not running inside Capacitor — nothing to hide
+      }
+    }, 4000);
     return () => clearTimeout(t);
   }, []);
 

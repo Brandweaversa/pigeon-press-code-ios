@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Delete Account",
-  description: "Request deletion of your Dot54 account and associated data.",
+  description: "Delete your Dot54 account and associated data.",
 };
 
 export default function DeleteAccountPage() {
@@ -20,12 +20,18 @@ export default function DeleteAccountPage() {
       </nav>
 
       <article className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/10 sm:p-8">
-        <h1 className="text-3xl font-bold tracking-tight text-black">Request account deletion</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-black">Delete your account</h1>
         <p className="mt-4 text-base leading-7 text-black/70">
-          To request deletion of your Dot54 account and associated personal data, send us a
-          deletion request from the email address associated with your account.
+          The fastest way to delete your Dot54 account is inside the app:{" "}
+          <strong>Profile → Delete account</strong>. Enter your password to confirm, and your
+          account and personal data are removed immediately.
         </p>
 
+        <h2 className="mt-8 text-lg font-semibold text-black">Can't sign in any more?</h2>
+        <p className="mt-2 text-base leading-7 text-black/70">
+          Send us a deletion request from the email address associated with your account and we
+          will verify and delete it for you.
+        </p>
         <div className="mt-6">
           <a
             href={mailto}
