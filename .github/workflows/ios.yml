@@ -225,8 +225,8 @@ jobs:
       # Optional: upload straight to App Store Connect when API key secrets
       # are configured. Otherwise download the .ipa artifact and drag it into
       # Apple's Transporter app on any Windows PC.
-      - name: Upload to App Store Connect (optional)
-        if: ${{ vars.APP_STORE_CONNECT_ISSUER_ID != '' }}
+- name: Upload to App Store Connect (optional)
+  if: ${{ vars.ENABLE_APP_STORE_UPLOAD == 'true' }}
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
