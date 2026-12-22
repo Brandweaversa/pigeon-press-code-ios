@@ -87,10 +87,15 @@ jobs:
           set -e
           # Pick the largest phones available so screenshots land in the
           # exact App Store pixel sizes (6.9" 1320x2868, 6.5" 1284x2778).
+          # Fall across runtime generations: runner images ship several iOS
+          # runtimes (18.x, 26.x) and newest device families first.
           pick() { xcrun simctl list devices available | grep -o "$1 ([0-9A-F-]*)" | head -1 | grep -o "[0-9A-F-]\{36\}"; }
-          UDID69=$(pick "iPhone 16 Pro Max") || true
-          UDID65=$(pick "iPhone 14 Plus") || true
+          UDID69=$(pick "iPhone 17 Pro Max") || true
+          [ -z "$UDID69" ] && UDID69=$(pick "iPhone 16 Pro Max") || true
           [ -z "$UDID69" ] && UDID69=$(pick "iPhone 15 Pro Max") || true
+          UDID65=$(pick "iPhone 16 Plus") || true
+          [ -z "$UDID65" ] && UDID65=$(pick "iPhone 15 Plus") || true
+          [ -z "$UDID65" ] && UDID65=$(pick "iPhone 14 Plus") || true
           [ -z "$UDID65" ] && UDID65=$UDID69 || true
           echo "6.9-inch device: $UDID69 / 6.5-inch device: $UDID65"
 
