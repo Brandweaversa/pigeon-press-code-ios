@@ -87,22 +87,51 @@ jobs:
           set -e
           # Pick the largest phones available so screenshots land in the
           # exact App Store pixel sizes (6.9" 1320x2868, 6.5" 1284x2778).
-          # Fall across runtime generations: runner images ship several iOS
-          # runtimes (18.x, 26.x) and newest device families first.
+          # Collect candidates in priority order. A stalled first boot can
+          # never hang the job again: every boot has a bounded wait, one
+          # erase-and-retry, and a fallback to the next candidate device.
           pick() { xcrun simctl list devices available | grep -o "$1 ([0-9A-F-]*)" | head -1 | grep -o "[0-9A-F-]\{36\}"; }
-          UDID69=$(pick "iPhone 17 Pro Max") || true
-          [ -z "$UDID69" ] && UDID69=$(pick "iPhone 16 Pro Max") || true
-          [ -z "$UDID69" ] && UDID69=$(pick "iPhone 15 Pro Max") || true
-          UDID65=$(pick "iPhone 16 Plus") || true
-          [ -z "$UDID65" ] && UDID65=$(pick "iPhone 15 Plus") || true
-          [ -z "$UDID65" ] && UDID65=$(pick "iPhone 14 Plus") || true
-          [ -z "$UDID65" ] && UDID65=$UDID69 || true
-          echo "6.9-inch device: $UDID69 / 6.5-inch device: $UDID65"
+          C69=""
+          for name in "iPhone 16 Pro Max" "iPhone 17 Pro Max" "iPhone 15 Pro Max"; do
+            u=$(pick "$name") || true
+            [ -n "$u" ] && C69="$C69 $u"
+          done
+          C65=""
+          for name in "iPhone 16 Plus" "iPhone 15 Plus" "iPhone 14 Plus"; do
+            u=$(pick "$name") || true
+            [ -n "$u" ] && C65="$C65 $u"
+          done
+          [ -z "${C65// /}" ] && C65="$C69" || true
+          echo "6.9-inch candidates:$C69 / 6.5-inch candidates:$C65"
+
+          wait_for_boot() {
+            UDID=$1
+            xcrun simctl boot "$UDID" 2>/dev/null || true
+            for i in $(seq 1 24); do                     # 24 x 10s = 4 min
+              if xcrun simctl list devices | grep "($UDID)" | grep -q "Booted"; then
+                echo "$UDID booted"
+                return 0
+              fi
+              [ $((i % 3)) -eq 0 ] && echo "  still waiting: $(xcrun simctl list devices | grep "($UDID)" | head -1 | sed 's/^ *//')"
+              sleep 10
+            done
+            echo "$UDID stalled — shutdown, erase and retry once"
+            xcrun simctl shutdown "$UDID" 2>/dev/null || true
+            xcrun simctl erase "$UDID" 2>/dev/null || true
+            xcrun simctl boot "$UDID" 2>/dev/null || true
+            for i in $(seq 1 24); do
+              if xcrun simctl list devices | grep "($UDID)" | grep -q "Booted"; then
+                echo "$UDID booted after erase+retry"
+                return 0
+              fi
+              sleep 10
+            done
+            echo "$UDID failed to boot" >&2
+            return 1
+          }
 
           boot_shot() {
             UDID=$1 NAME=$2
-            xcrun simctl boot "$UDID" || true
-            xcrun simctl bootstatus "$UDID" -b
             xcrun simctl install "$UDID" build/Dot54-sim.app
             xcrun simctl launch "$UDID" "$BUNDLE_ID"
             sleep 18   # allow the remote app to load + splash to clear
@@ -112,8 +141,30 @@ jobs:
             xcrun simctl io "$UDID" screenshot "screenshots/${NAME}-2.png"
             xcrun simctl shutdown "$UDID" || true
           }
-          boot_shot "$UDID69" "iphone-69"
-          [ "$UDID65" != "$UDID69" ] && boot_shot "$UDID65" "iphone-65" || true
+
+          SHOT69=""
+          for u in $C69; do
+            if wait_for_boot "$u"; then SHOT69=$u; break; fi
+          done
+          if [ -z "$SHOT69" ]; then
+            echo "ERROR: no 6.9-inch simulator would boot — failing fast instead of hanging" >&2
+            xcrun simctl list devices | tail -40 >&2 || true
+            exit 1
+          fi
+          boot_shot "$SHOT69" "iphone-69"
+
+          SHOT65=""
+          if [ "$C65" != "$C69" ]; then
+            for u in $C65; do
+              [ "$u" = "$SHOT69" ] && continue
+              if wait_for_boot "$u"; then SHOT65=$u; break; fi
+            done
+          fi
+          if [ -n "$SHOT65" ]; then
+            boot_shot "$SHOT65" "iphone-65"
+          else
+            echo "No separate 6.5-inch device booted — the 6.9-inch shots will be rescaled for the 6.5 slot"
+          fi
 
           # Normalise to the exact pixel sizes App Store Connect expects.
           sips -z 2868 1320 screenshots/iphone-69-*.png
